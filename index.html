@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faculty Management System</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        :root {
+            --primary: #4f46e5; --primary-hover: #4338ca; --primary-light: #e0e7ff;
+            --secondary: #64748b; --success: #10b981; --danger: #ef4444; --warning: #f59e0b; --info: #0ea5e9;
+            --bg-body: #f1f5f9; --bg-sidebar: #1e293b; --sidebar-text: #94a3b8; --sidebar-active: #ffffff; --sidebar-hover: #334155;
+            --card-bg: #ffffff; --text-main: #1e293b; --text-muted: #64748b;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05); --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1); --shadow-glow: 0 0 15px rgba(79, 70, 229, 0.3);
+            --radius: 12px; --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Roboto', sans-serif; background: var(--bg-body); color: var(--text-main); line-height: 1.6; overflow-x: hidden; }
+        a { text-decoration: none; color: inherit; } ul { list-style: none; }
+
+        .login-container {
+            background: url('https://images.unsplash.com/photo-1541339907198-e08756dedf3f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80') no-repeat center center/cover;
+            min-height: 100vh; position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .login-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1; }
+        .navbar { position: absolute; top: 0; left: 0; width: 100%; padding: 20px 50px; display: flex; justify-content: space-between; align-items: center; z-index: 100; color: white; }
+        .navbar-brand { font-size: 20px; font-weight: 700; letter-spacing: 1px; display: flex; align-items: center; gap: 10px; }
+        .hero-content { position: relative; z-index: 10; text-align: center; width: 100%; max-width: 900px; padding: 20px; }
+        .hero-title { font-family: 'Playfair Display', serif; font-size: 60px; color: white; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        .hero-subtitle { font-family: 'Roboto', sans-serif; font-size: 36px; color: rgba(255,255,255,0.9); font-style: italic; margin-bottom: 40px; }
+        .login-card { background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.3); padding: 40px; border-radius: 12px; width: 100%; max-width: 400px; margin: 0 auto; box-shadow: 0 15px 35px rgba(0,0,0,0.2); animation: fadeIn 1s ease-in-out; }
+        .login-card .form-control { background: rgba(0, 0, 0, 0.6) !important; border: 1px solid rgba(255, 255, 255, 0.5) !important; color: white !important; }
+        .login-card .form-control::placeholder { color: rgba(255,255,255,0.7); }
+        .login-card .form-control:focus { background: rgba(0, 0, 0, 0.8) !important; border-color: white !important; }
+        .login-card select.form-control option { background: #222; color: white; }
+        .login-card .form-label { color: white; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; font-size: 12px; }
+
+        .dashboard { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; background: #f7fafc; }
+        .mobile-menu-btn { display: none; position: fixed; top: 15px; right: 15px; z-index: 1001; background: var(--primary); color: white; border: none; padding: 10px 15px; border-radius: 8px; box-shadow: var(--shadow-lg); cursor: pointer; }
+        .sidebar { background: var(--bg-sidebar); color: var(--sidebar-text); padding: 24px; height: 100vh; position: sticky; top: 0; overflow-y: auto; display: flex; flex-direction: column; transition: var(--transition); }
+        .sidebar h3 { color: white; font-size: 18px; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid var(--sidebar-hover); display: flex; align-items: center; gap: 10px; }
+        .nav-link { display: flex; align-items: center; padding: 12px 16px; color: var(--sidebar-text); border-radius: var(--radius); margin-bottom: 8px; transition: var(--transition); cursor: pointer; font-weight: 500; }
+        .nav-link:hover { background: var(--sidebar-hover); color: white; transform: translateX(5px); }
+        .nav-link.active { background: var(--primary); color: white; box-shadow: var(--shadow-glow); }
+        .nav-link i { width: 24px; margin-right: 12px; }
+        .nav-group { margin-bottom: 10px; }
+        .nav-link.has-submenu::after { content: '\f107'; font-family: 'Font Awesome 6 Free'; font-weight: 900; margin-left: auto; transition: transform 0.3s; }
+        .nav-link.has-submenu.active::after { transform: rotate(180deg); }
+        .data-subcategories { display: none; padding-left: 20px; margin-top: 5px; border-left: 2px solid var(--sidebar-hover); }
+        .data-subcategories.active { display: block; }
+        .sub-nav-link { display: flex; align-items: center; padding: 8px 12px; color: var(--sidebar-text); border-radius: 8px; font-size: 14px; margin-bottom: 4px; transition: var(--transition); cursor: pointer; }
+        .sub-nav-link:hover { color: white; background: rgba(255,255,255,0.05); }
+        .sub-nav-link.active { color: var(--primary-light); background: rgba(255,255,255,0.1); font-weight: bold; }
+        .sub-nav-link i { width: 20px; margin-right: 10px; }
+
+        .main-content { padding: 30px; overflow-y: auto; height: 100vh; }
+        .card { background: var(--card-bg); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow-sm); margin-bottom: 24px; border: 1px solid rgba(0,0,0,0.05); transition: var(--transition); }
+        .card:hover { box-shadow: var(--shadow-md); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid #f1f5f9; flex-wrap: wrap; gap: 10px; }
+        .card-header h2 { font-size: 20px; color: var(--text-main); font-weight: 700; }
+        
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { padding: 24px; border-radius: var(--radius); box-shadow: var(--shadow-md); display: flex; align-items: center; transition: var(--transition); cursor: pointer; }
+        .stat-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-lg); }
+        .stat-card.active-filter { outline: 3px solid white; outline-offset: -3px; transform: translateY(-5px); box-shadow: var(--shadow-lg); }
+        .stat-icon { width: 60px; height: 60px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 28px; margin-right: 20px; background: rgba(255,255,255,0.2); color: white; }
+        .stat-info h4 { font-size: 14px; margin-bottom: 5px; opacity: 0.9; } .stat-info p { font-size: 28px; font-weight: 800; margin: 0; }
+
+        .form-group { margin-bottom: 20px; } .form-label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; color: var(--text-main); }
+        .form-control { width: 100%; padding: 12px 16px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 15px; transition: var(--transition); background: #f8fafc; color: var(--text-main); }
+        .form-control:focus { outline: none; border-color: var(--primary); background: white; box-shadow: 0 0 0 4px var(--primary-light); }
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: var(--transition); display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+        .btn-primary { background: var(--primary); color: white; } .btn-primary:hover { background: var(--primary-hover); box-shadow: var(--shadow-glow); }
+        .btn-success { background: var(--success); color: white; } .btn-danger { background: var(--danger); color: white; } .btn-secondary { background: var(--secondary); color: white; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+        .filter-bar { display: flex; gap: 15px; margin-bottom: 25px; flex-wrap: wrap; align-items: center; padding: 15px; background: #f8fafc; border-radius: 10px; border: 1px solid #e2e8f0; }
+        .wa-search-box { flex: 1; min-width: 200px; background: white; border: 2px solid #e2e8f0; border-radius: 8px; padding: 8px 15px; display: flex; align-items: center; gap: 10px; transition: 0.3s; }
+        .wa-search-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-light); background: white; }
+        .wa-search-input { border: none; background: transparent; color: var(--text-main); outline: none; width: 100%; font-size: 15px; }
+        .wa-search-input::placeholder { color: var(--text-muted); }
+
+        .dash-search-wrapper { display: flex; gap: 12px; margin-bottom: 24px; align-items: stretch; flex-wrap: wrap; }
+        .dash-search-box { flex: 1; min-width: 280px; background: white; border: 2px solid #e2e8f0; border-radius: 12px; padding: 12px 18px; display: flex; align-items: center; gap: 12px; transition: var(--transition); box-shadow: var(--shadow-sm); }
+        .dash-search-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-light), var(--shadow-md); }
+        .dash-search-box i { color: var(--text-muted); font-size: 16px; }
+        .dash-search-input { border: none; background: transparent; color: var(--text-main); outline: none; width: 100%; font-size: 15px; }
+        .dash-search-input::placeholder { color: var(--text-muted); }
+        .dash-search-clear { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 14px; padding: 4px; border-radius: 4px; transition: 0.2s; display: none; }
+        .dash-search-clear.visible { display: block; }
+        .dash-search-clear:hover { color: var(--danger); background: #fee2e2; }
+
+        .dash-filter-pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .dash-pill { padding: 8px 18px; border-radius: 50px; font-size: 13px; font-weight: 600; cursor: pointer; transition: var(--transition); border: 2px solid #e2e8f0; background: white; color: var(--text-muted); user-select: none; }
+        .dash-pill:hover { border-color: var(--primary); color: var(--primary); }
+        .dash-pill.active { border-color: var(--primary); background: var(--primary); color: white; }
+        .dash-pill.pill-pending.active { background: var(--warning); border-color: var(--warning); color: white; }
+        .dash-pill.pill-approved.active { background: var(--success); border-color: var(--success); color: white; }
+        .dash-pill.pill-rejected.active { background: var(--danger); border-color: var(--danger); color: white; }
+
+        .dash-result-count { font-size: 13px; color: var(--text-muted); padding: 6px 0; margin-bottom: 16px; }
+        .dash-result-count strong { color: var(--primary); font-weight: 700; }
+
+        .dept-selector { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+        .dept-selector label { font-size: 13px; font-weight: 600; color: var(--text-muted); margin-right: 4px; }
+        .dept-pill { padding: 7px 16px; border-radius: 50px; font-size: 12px; font-weight: 600; cursor: pointer; transition: var(--transition); border: 2px solid #e2e8f0; background: white; color: var(--text-muted); user-select: none; }
+        .dept-pill:hover { border-color: var(--primary); color: var(--primary); }
+        .dept-pill.active { border-color: var(--primary); background: var(--primary); color: white; }
+
+        .table-responsive { overflow-x: auto; } .table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .table th { background: #f8fafc; color: var(--text-muted); font-weight: 600; text-align: left; padding: 14px 16px; border-bottom: 2px solid #e2e8f0; }
+        .table td { padding: 14px 16px; border-bottom: 1px solid #f1f5f9; }
+        .table tr:hover { background: #f8fafc; }
+        .sort-th { cursor: pointer; user-select: none; white-space: nowrap; transition: color 0.2s; }
+        .sort-th:hover { color: var(--primary); }
+        .sort-th.sort-active { color: var(--primary); font-weight: 700; }
+        .sort-icon { margin-left: 4px; font-size: 10px; opacity: 0.4; }
+        .sort-th.sort-active .sort-icon { opacity: 1; }
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+        .badge-pending { background: #fef3c7; color: #d97706; } .badge-approved { background: #d1fae5; color: #059669; } .badge-rejected { background: #fee2e2; color: #dc2626; }
+
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 2000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+        .modal.active { opacity: 1; pointer-events: all; }
+        .modal-content { background: white; width: 90%; max-width: 600px; border-radius: 16px; padding: 30px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); transform: translateY(20px); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); max-height: 90vh; overflow-y: auto; }
+        .modal.active .modal-content { transform: translateY(0); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h3 { font-size: 22px; color: var(--text-main); }
+        .close-btn { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-muted); transition: 0.2s; }
+        .close-btn:hover { color: var(--danger); transform: rotate(90deg); }
+
+        #toast-container { position: fixed; top: 20px; right: 20px; z-index: 3000; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: white; padding: 16px 20px; border-radius: 10px; box-shadow: var(--shadow-lg); display: flex; align-items: center; gap: 12px; min-width: 300px; animation: slideInRight 0.3s ease-out; border-left: 4px solid transparent; }
+        .toast.success { border-left-color: var(--success); } .toast.error { border-left-color: var(--danger); } .toast.info { border-left-color: var(--info); }
+        .toast i { font-size: 18px; } .toast.success i { color: var(--success); } .toast.error i { color: var(--danger); } .toast.info i { color: var(--info); }
+        .tabs-container { margin-bottom: 24px; display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; }
+        .tab-btn { padding: 10px 24px; border-radius: 50px; border: 1px solid var(--secondary); background: white; color: var(--secondary); cursor: pointer; white-space: nowrap; transition: all 0.3s; font-weight: 500; }
+        .tab-btn:hover { border-color: var(--primary); color: var(--primary); }
+        .tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        .category-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+        .category-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px 8px; border: 2px solid #e2e8f0; border-radius: 12px; cursor: pointer; transition: var(--transition); background: #f8fafc; text-align: center; user-select: none; }
+        .category-card:hover { border-color: var(--primary); background: var(--primary-light); transform: translateY(-3px); }
+        .category-card.selected { border-color: var(--primary); background: var(--primary); color: white; }
+        .category-card.selected i, .category-card.selected span { color: white; }
+        .category-card i { font-size: 24px; color: var(--primary); }
+        .category-card span { font-size: 11px; font-weight: 600; color: var(--text-muted); line-height: 1.2; }
+
+        .dynamic-fields-wrapper { animation: fieldSlideIn 0.4s ease-out; }
+        @keyframes fieldSlideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        .step-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; font-size: 13px; font-weight: 600; }
+        .step-badge { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; font-size: 13px; font-weight: 700; }
+        .step-badge.active { background: var(--primary); color: white; }
+        .step-badge.done { background: var(--success); color: white; }
+        .step-badge.pending { background: #e2e8f0; color: var(--text-muted); }
+        .step-label { transition: color 0.3s; }
+        .step-label.active { color: var(--primary); }
+        .step-label.done { color: var(--success); }
+        .step-arrow { color: #cbd5e1; font-size: 10px; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideInRight { from { opacity: 0; transform: translateX(50px); } to { opacity: 1; transform: translateX(0); } }
+        @media (max-width: 992px) {
+            .dashboard { grid-template-columns: 1fr; } .sidebar { position: fixed; left: -280px; z-index: 999; width: 280px; }
+            .sidebar.active { left: 0; } .mobile-menu-btn { display: block; } .main-content { padding: 80px 20px 20px 20px; }
+            .hero-title { font-size: 36px; } .hero-subtitle { font-size: 24px; }
+            .category-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div id="toast-container"></div>
+    <button id="mobileMenuBtn" class="mobile-menu-btn hidden"><i class="fas fa-bars"></i></button>
+
+    <div id="loginPage" class="login-container">
+        <div class="login-overlay"></div>
+        <nav class="navbar"><div class="navbar-brand"><i class="fas fa-university"></i>FMS Portal</div></nav>
+        <div class="hero-content">
+            <h1 class="hero-title">Faculty Data Management Portal</h1>
+            <h2 class="hero-subtitle">Smart Way to Manage Faculty Data</h2>
+            <div class="login-card">
+                <form id="loginForm">
+                    <div class="form-group"><label class="form-label">Username</label><input type="text" class="form-control" id="username" required></div>
+                    <div class="form-group"><label class="form-label">Password</label><input type="password" class="form-control" id="password" required></div>
+                    <div class="form-group"><label class="form-label">Role</label><select class="form-control" id="role" required><option value="">Select Role</option><option value="admin">Admin</option><option value="hod">HOD</option><option value="faculty">Faculty</option></select></div>
+                    <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;background:var(--danger);border:none;"><i class="fas fa-sign-in-alt"></i> Login</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="dashboardPage" class="hidden">
+        <div class="dashboard">
+            <aside class="sidebar" id="sidebar">
+                <h3><i class="fas fa-university"></i> FMS <span style="font-size:10px;opacity:0.7;">v2.2</span></h3>
+                <div id="userInfo" style="margin-bottom:20px;font-size:13px;color:var(--primary-light);"></div>
+                <div id="adminLinks" class="hidden">
+                    <a href="#" class="nav-link" data-section="dashboard"><i class="fas fa-home"></i> Dashboard</a>
+                    <a href="#" class="nav-link" data-section="departments"><i class="fas fa-building"></i> Departments</a>
+                    <a href="#" class="nav-link" data-section="users"><i class="fas fa-users-cog"></i> Users</a>
+                    <a href="#" class="nav-link" data-section="dataAnalysis"><i class="fas fa-chart-pie"></i> Data Analysis</a>
+                    <a href="#" class="nav-link" data-section="pendingApprovals"><i class="fas fa-clock"></i> Approval Records</a>
+                    <div class="nav-group">
+                        <a href="#" class="nav-link has-submenu" data-submenu="adminViewData"><i class="fas fa-database"></i> Dept. Records</a>
+                        <div id="adminViewData" class="data-subcategories">
+                            <a href="#" class="sub-nav-link" data-section="programAttended"><i class="fas fa-chalkboard-teacher"></i> Prog. Attended</a>
+                            <a href="#" class="sub-nav-link" data-section="programOrganized"><i class="fas fa-calendar-alt"></i> Prog. Organized</a>
+                            <a href="#" class="sub-nav-link" data-section="nptelCourse"><i class="fas fa-laptop-code"></i> NPTEL</a>
+                            <a href="#" class="sub-nav-link" data-section="achievement"><i class="fas fa-trophy"></i> Achievements</a>
+                            <a href="#" class="sub-nav-link" data-section="outreach"><i class="fas fa-hands-helping"></i> Outreach</a>
+                            <a href="#" class="sub-nav-link" data-section="patent"><i class="fas fa-certificate"></i> Patents</a>
+                            <a href="#" class="sub-nav-link" data-section="publication"><i class="fas fa-book-open"></i> Publications</a>
+                            <a href="#" class="sub-nav-link" data-section="fundedProject"><i class="fas fa-money-bill-wave"></i> Funded Projects</a>
+                        </div>
+                    </div>
+                </div>
+                <div id="hodLinks" class="hidden">
+                    <a href="#" class="nav-link" data-section="dashboard"><i class="fas fa-home"></i> Dashboard</a>
+                    <a href="#" class="nav-link" data-section="mySubmissions"><i class="fas fa-list-ul"></i> My Submissions</a>
+                    <a href="#" class="nav-link" data-section="pendingApprovals"><i class="fas fa-user-clock"></i> Approval Records</a>
+                    <a href="#" class="nav-link" data-section="dataAnalysis"><i class="fas fa-chart-pie"></i> Analysis</a>
+                    <a href="#" class="nav-link" data-section="users"><i class="fas fa-users"></i> Faculty</a>
+                    <a href="#" class="nav-link" data-section="addData"><i class="fas fa-plus-circle"></i> Add Data</a>
+                </div>
+                <div id="facultyLinks" class="hidden">
+                    <a href="#" class="nav-link" data-section="dashboard"><i class="fas fa-home"></i> Dashboard</a>
+                    <a href="#" class="nav-link" data-section="mySubmissions"><i class="fas fa-folder-open"></i> My Submissions</a>
+                    <a href="#" class="nav-link" data-section="dataAnalysis"><i class="fas fa-chart-line"></i> My Analysis</a>
+                    <a href="#" class="nav-link" data-section="addData"><i class="fas fa-edit"></i> Add New Data</a>
+                </div>
+                <div style="margin-top:auto;border-top:1px solid var(--sidebar-hover);padding-top:20px;">
+                    <a href="#" class="nav-link" data-section="logout" style="color:var(--danger);"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                </div>
+            </aside>
+            <main class="main-content" id="mainContent"></main>
+        </div>
+    </div>
+
+    <div id="addDepartmentModal" class="modal"><div class="modal-content"><div class="modal-header"><h3>Manage Department</h3><button type="button" class="close-btn" data-dismiss="modal"><i class="fas fa-times"></i></button></div><form id="departmentForm"><input type="hidden" id="deptId"><div class="form-group"><label class="form-label">Name</label><input type="text" class="form-control" id="deptName" required></div><div class="form-group"><label class="form-label">Code</label><input type="text" class="form-control" id="deptCode" required></div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;"><button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form></div></div>
+    <div id="addUserModal" class="modal"><div class="modal-content"><div class="modal-header"><h3>Manage User</h3><button type="button" class="close-btn" data-dismiss="modal"><i class="fas fa-times"></i></button></div><form id="userForm"><input type="hidden" id="userId"><div class="form-group"><label class="form-label">Full Name</label><input type="text" class="form-control" id="fullName" required></div><div class="form-group"><label class="form-label">Username</label><input type="text" class="form-control" id="newUsername" required></div><div class="form-group"><label class="form-label">Password</label><input type="password" class="form-control" id="newPassword" required></div><div class="form-group"><label class="form-label">Role</label><select class="form-control" id="newRole" required><option value="hod">HOD</option><option value="faculty">Faculty</option></select></div><div class="form-group"><label class="form-label">Department</label><select class="form-control" id="userDepartment" required><option value="" disabled selected>Select Dept</option></select></div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;"><button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form></div></div>
+    <div id="viewDetailsModal" class="modal"><div class="modal-content" id="viewDetailsContent"></div></div>
+
+    <script>
+        const SUPABASE_URL = 'https://wmgoiwvdefsgnzwowiox.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_zIGFffGyfOV9QOYgK7nLXA_uOGdezSC';
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let currentUser = null;
+        let systemData = { departments: [], users: [], submissions: [] };
+        window.exportData = [];
+        let chartInstance = null;
+        let activeFilters = { year: '', faculty: '', search: '', dept: '' };
+        let dashSearchQuery = '';
+        let dashStatusFilter = 'all';
+        let dashDeptFilter = '';
+        let sortState = { column: 'created_at', direction: 'desc' };
+
+        const $ = (sel) => document.querySelector(sel);
+        const $$ = (sel) => document.querySelectorAll(sel);
+
+        /* Helper: Convert any ID to string for safe comparison */
+        function sid(id) { return id != null ? String(id) : ''; }
+
+        function showToast(message, type) {
+            type = type || 'info'; var c = document.getElementById('toast-container'); var t = document.createElement('div');
+            t.className = 'toast ' + type; var ic = type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle';
+            t.innerHTML = '<i class="fas fa-' + ic + '"></i> <span>' + message + '</span>'; c.appendChild(t);
+            setTimeout(function() { t.style.animation = 'slideInRight 0.3s reverse'; setTimeout(function() { t.remove(); }, 300); }, 3000);
+        }
+
+        document.addEventListener('DOMContentLoaded', async function() { initEventListeners(); await checkLoginStatus(); });
+
+        function initEventListeners() {
+            document.getElementById('loginForm').addEventListener('submit', handleLogin);
+            document.getElementById('departmentForm').addEventListener('submit', submitDepartment);
+            document.getElementById('userForm').addEventListener('submit', submitUser);
+            $$('.nav-link').forEach(function(link) { link.addEventListener('click', function(e) { e.preventDefault(); var s = link.dataset.section; if (s === 'logout') logout(); else if (!link.classList.contains('has-submenu')) handleNavigation(s); }); });
+            document.getElementById('mobileMenuBtn').addEventListener('click', function() { document.getElementById('sidebar').classList.toggle('active'); });
+            $$('.close-btn, [data-dismiss="modal"]').forEach(function(btn) { btn.addEventListener('click', function(e) { e.preventDefault(); closeModal(btn.closest('.modal').id); }); });
+            $$('.has-submenu').forEach(function(link) { link.addEventListener('click', function(e) { e.preventDefault(); document.getElementById(link.dataset.submenu).classList.toggle('active'); link.classList.toggle('active'); }); });
+            $$('.sub-nav-link').forEach(function(link) { link.addEventListener('click', function(e) { e.preventDefault(); handleNavigation(link.dataset.section); link.classList.add('active'); if (window.innerWidth < 992) document.getElementById('sidebar').classList.remove('active'); }); });
+        }
+
+        async function fetchSystemData() {
+            try {
+                var r1 = await db.from('departments').select('*'); var r2 = await db.from('users').select('*'); var r3 = await db.from('submissions').select('*');
+                systemData.departments = r1.data || []; systemData.users = r2.data || [];
+                systemData.submissions = (r3.data || []).map(function(x) { var d = x.details; var r = Object.assign({}, x); delete r.details; return Object.assign(r, d || {}); });
+                /* DEBUG: Log first submission to check departmentId */
+                if (systemData.submissions.length > 0) console.log('Sample submission deptId:', systemData.submissions[0].departmentId, typeof systemData.submissions[0].departmentId);
+                if (systemData.departments.length > 0) console.log('Sample department id:', systemData.departments[0].id, typeof systemData.departments[0].id);
+            } catch (e) { showToast("DB Error", "error"); }
+        }
+
+        async function checkLoginStatus() { var u = localStorage.getItem('currentUser'); if (u) { currentUser = JSON.parse(u); await fetchSystemData(); showDashboard(); } else { document.getElementById('loginPage').classList.remove('hidden'); document.getElementById('dashboardPage').classList.add('hidden'); } }
+        async function handleLogin(e) {
+            e.preventDefault();
+            try { var result = await db.from('users').select('*').eq('username', document.getElementById('username').value).eq('password', document.getElementById('password').value).eq('role', document.getElementById('role').value).single();
+                if (result.error || !result.data) { showToast('Invalid credentials!', 'error'); return; }
+                currentUser = result.data; localStorage.setItem('currentUser', JSON.stringify(currentUser)); await fetchSystemData(); showDashboard(); showToast('Welcome back, ' + result.data.name + '!', 'success');
+            } catch (err) { showToast('Server error!', 'error'); }
+        }
+        function showDashboard() {
+            document.getElementById('loginPage').classList.add('hidden'); document.getElementById('dashboardPage').classList.remove('hidden'); document.getElementById('mobileMenuBtn').classList.remove('hidden');
+            document.getElementById('userInfo').textContent = currentUser.name + ' (' + currentUser.role.toUpperCase() + ')';
+            if (currentUser.role === 'hod') { var dept = systemData.departments.find(function(d) { return sid(d.id) === sid(currentUser.departmentId); }); if (dept) document.getElementById('userInfo').textContent += ' \u2014 ' + dept.name; }
+            document.getElementById('adminLinks').classList.toggle('hidden', currentUser.role !== 'admin'); document.getElementById('hodLinks').classList.toggle('hidden', currentUser.role !== 'hod'); document.getElementById('facultyLinks').classList.toggle('hidden', currentUser.role !== 'faculty');
+            handleNavigation('dashboard');
+        }
+        function logout() { currentUser = null; localStorage.removeItem('currentUser'); document.getElementById('dashboardPage').classList.add('hidden'); document.getElementById('loginPage').classList.remove('hidden'); document.getElementById('mobileMenuBtn').classList.add('hidden'); }
+        function handleNavigation(section) { $$('.nav-link, .sub-nav-link').forEach(function(l) { l.classList.remove('active'); }); var link = document.querySelector('[data-section="' + section + '"]'); if (link) link.classList.add('active'); activeFilters = { year: '', faculty: '', search: '', dept: '' }; dashSearchQuery = ''; dashStatusFilter = 'all'; dashDeptFilter = ''; sortState = { column: 'created_at', direction: 'desc' }; showSection(section); }
+
+        /* ==========================================================
+           SCOPED DATA — Using sid() for safe ID comparison
+           ========================================================== */
+        function getScopedSubmissions() {
+            var b = systemData.submissions.slice();
+            if (currentUser.role === 'hod') b = b.filter(function(s) { return sid(s.departmentId) === sid(currentUser.departmentId); });
+            if (currentUser.role === 'faculty') b = b.filter(function(s) { return sid(s.userId) === sid(currentUser.id); });
+            return b;
+        }
+        function getScopedFaculty() {
+            var u = systemData.users.filter(function(u) { return u.role !== 'admin'; });
+            if (currentUser.role === 'hod') u = u.filter(function(u) { return sid(u.departmentId) === sid(currentUser.departmentId); });
+            return u;
+        }
+        function getScopedDepartments() {
+            if (currentUser.role === 'admin') return systemData.departments.slice();
+            return systemData.departments.filter(function(d) { return sid(d.id) === sid(currentUser.departmentId); });
+        }
+
+        /* ==========================================================
+           SORT UTILITY
+           ========================================================== */
+        function applySorting(data) {
+            var col = sortState.column; var dir = sortState.direction === 'asc' ? 1 : -1;
+            return data.slice().sort(function(a, b) {
+                var va = (a[col] != null ? a[col] : '').toString().toLowerCase(); var vb = (b[col] != null ? b[col] : '').toString().toLowerCase();
+                if (col === 'date' || col === 'created_at') { var da = new Date(va); var db2 = new Date(vb); if (!isNaN(da) && !isNaN(db2)) return (da - db2) * dir; }
+                if (va < vb) return -1 * dir; if (va > vb) return 1 * dir; return 0;
+            });
+        }
+        function handleSort(column) { if (sortState.column === column) { sortState.direction = sortState.direction === 'asc' ? 'desc' : 'asc'; } else { sortState.column = column; sortState.direction = 'asc'; } refreshCurrentView(); }
+        function sortTh(label, column) { var isActive = sortState.column === column; var cls = 'sort-th' + (isActive ? ' sort-active' : ''); var arrow = isActive ? (sortState.direction === 'asc' ? ' \u25B2' : ' \u25BC') : ' \u2195'; return '<th class="' + cls + '" onclick="handleSort(\'' + column + '\')">' + label + '<span style="font-size:10px;margin-left:4px;opacity:' + (isActive ? '1' : '0.3') + ';">' + arrow + '</span></th>'; }
+
+        function showSection(section) { var main = document.getElementById('mainContent'); main.innerHTML = ''; var w = document.createElement('div'); w.style.animation = 'fadeIn 0.4s ease-out'; main.appendChild(w); switch (section) { case 'dashboard': renderDashboardHome(w); break; case 'departments': renderDepartments(w); break; case 'users': renderUsers(w); break; case 'mySubmissions': renderMySubmissions(w); break; case 'pendingApprovals': renderPendingApprovals(w); break; case 'dataAnalysis': renderDataAnalysis(w); break; case 'addData': renderAddDataPage(w); break; case 'programAttended': case 'programOrganized': case 'nptelCourse': case 'achievement': case 'outreach': case 'patent': case 'publication': case 'fundedProject': renderCategoryData(w, section); break; default: renderDashboardHome(w); break; } }
+
+        /* ==========================================================
+           DASHBOARD HOME
+           ========================================================== */
+        function renderDashboardHome(c) {
+            var b = getScopedSubmissions(); var bForStats = b;
+            if (currentUser.role === 'admin' && dashDeptFilter) bForStats = b.filter(function(s) { return sid(s.departmentId) === sid(dashDeptFilter); });
+            var t = bForStats.length, p = bForStats.filter(function(s) { return s.status === 'pending'; }).length;
+            var a = bForStats.filter(function(s) { return s.status === 'approved'; }).length, r = bForStats.filter(function(s) { return s.status === 'rejected'; }).length;
+            var h = '<div style="margin-bottom:24px;"><h2 style="font-size:28px;margin-bottom:4px;">Welcome back, ' + currentUser.name + '!</h2>';
+            if (currentUser.role === 'hod') { var myDept = systemData.departments.find(function(d) { return sid(d.id) === sid(currentUser.departmentId); }); h += '<p style="color:var(--text-muted);">Department: <strong style="color:var(--primary);">' + (myDept ? myDept.name : 'N/A') + '</strong></p>'; }
+            else if (currentUser.role === 'faculty') { h += '<p style="color:var(--text-muted);">Viewing your own submissions.</p>'; }
+            else { h += '<p style="color:var(--text-muted);">Overview of all departments.</p>'; }
+            h += '</div>';
+            if (currentUser.role === 'admin') {
+                h += '<div class="dept-selector"><label><i class="fas fa-building" style="margin-right:4px;"></i>Dept:</label>';
+                h += '<span class="dept-pill' + (!dashDeptFilter ? ' active' : '') + '" onclick="dashFilterByDept(\'\')">All</span>';
+                systemData.departments.forEach(function(d) { h += '<span class="dept-pill' + (sid(dashDeptFilter) === sid(d.id) ? ' active' : '') + '" onclick="dashFilterByDept(\'' + d.id + '\')">' + d.name + '</span>'; });
+                h += '</div>';
+            }
+            h += '<div class="stats-grid">';
+            h += '<div class="stat-card' + (dashStatusFilter === 'all' ? ' active-filter' : '') + '" style="background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;" onclick="dashFilterByStatus(\'all\')"><div class="stat-icon"><i class="fas fa-database"></i></div><div class="stat-info"><h4>Total</h4><p>' + t + '</p></div></div>';
+            h += '<div class="stat-card' + (dashStatusFilter === 'approved' ? ' active-filter' : '') + '" style="background:linear-gradient(135deg,#10b981,#34d399);color:white;" onclick="dashFilterByStatus(\'approved\')"><div class="stat-icon"><i class="fas fa-check-double"></i></div><div class="stat-info"><h4>Approved</h4><p>' + a + '</p></div></div>';
+            h += '<div class="stat-card' + (dashStatusFilter === 'pending' ? ' active-filter' : '') + '" style="background:linear-gradient(135deg,#f59e0b,#fbbf24);color:white;" onclick="dashFilterByStatus(\'pending\')"><div class="stat-icon"><i class="fas fa-hourglass-half"></i></div><div class="stat-info"><h4>Pending</h4><p>' + p + '</p></div></div>';
+            h += '<div class="stat-card' + (dashStatusFilter === 'rejected' ? ' active-filter' : '') + '" style="background:linear-gradient(135deg,#ef4444,#f87171);color:white;" onclick="dashFilterByStatus(\'rejected\')"><div class="stat-icon"><i class="fas fa-times-circle"></i></div><div class="stat-info"><h4>Rejected</h4><p>' + r + '</p></div></div>';
+            h += '</div>';
+            h += '<div class="dash-search-wrapper"><div class="dash-search-box"><i class="fas fa-search"></i><input type="text" class="dash-search-input" id="dashSearchInput" placeholder="Search by title, name, category..." value="' + dashSearchQuery.replace(/"/g, '&quot;') + '" oninput="dashSearchHandler(this.value)"><button class="dash-search-clear' + (dashSearchQuery ? ' visible' : '') + '" id="dashSearchClear" onclick="dashClearSearch()"><i class="fas fa-times"></i></button></div>';
+            h += '<div class="dash-filter-pills"><span class="dash-pill' + (dashStatusFilter === 'all' ? ' active' : '') + '" onclick="dashFilterByStatus(\'all\')">All</span><span class="dash-pill pill-pending' + (dashStatusFilter === 'pending' ? ' active' : '') + '" onclick="dashFilterByStatus(\'pending\')"><i class="fas fa-hourglass-half" style="margin-right:4px;font-size:10px;"></i>Pending</span><span class="dash-pill pill-approved' + (dashStatusFilter === 'approved' ? ' active' : '') + '" onclick="dashFilterByStatus(\'approved\')"><i class="fas fa-check" style="margin-right:4px;font-size:10px;"></i>Approved</span><span class="dash-pill pill-rejected' + (dashStatusFilter === 'rejected' ? ' active' : '') + '" onclick="dashFilterByStatus(\'rejected\')"><i class="fas fa-times" style="margin-right:4px;font-size:10px;"></i>Rejected</span></div></div>';
+            h += '<div style="display:grid;grid-template-columns:1fr 280px;gap:24px;align-items:start;"><div id="dashTableCard"></div><div class="card" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:16px;padding:30px 20px;"><div style="width:64px;height:64px;border-radius:16px;background:var(--primary-light);display:flex;align-items:center;justify-content:center;"><i class="fas fa-bolt" style="font-size:28px;color:var(--primary);"></i></div><h3 style="font-size:18px;">Quick Actions</h3><button class="btn btn-primary" style="width:100%;" onclick="handleNavigation(\'addData\')"><i class="fas fa-plus-circle"></i> Add New Data</button>';
+            if (currentUser.role !== 'faculty') h += '<button class="btn btn-secondary" style="width:100%;" onclick="handleNavigation(\'pendingApprovals\')"><i class="fas fa-check-circle"></i> Review Records</button>';
+            h += '<button class="btn btn-secondary" style="width:100%;" onclick="handleNavigation(\'dataAnalysis\')"><i class="fas fa-chart-pie"></i> View Analytics</button></div></div>';
+            c.innerHTML = h; renderDashTable(b);
+        }
+
+        function renderDashTable(allSubmissions) {
+            var filtered = allSubmissions.slice();
+            if (currentUser.role === 'admin' && dashDeptFilter) filtered = filtered.filter(function(s) { return sid(s.departmentId) === sid(dashDeptFilter); });
+            if (dashStatusFilter !== 'all') filtered = filtered.filter(function(s) { return s.status === dashStatusFilter; });
+            if (dashSearchQuery) { var q = dashSearchQuery.toLowerCase(); filtered = filtered.filter(function(s) { return (s.title||'').toLowerCase().indexOf(q)!==-1||(s.submittedBy||'').toLowerCase().indexOf(q)!==-1||getReadableCategoryName(s.category||'').toLowerCase().indexOf(q)!==-1; }); }
+            filtered = applySorting(filtered);
+            var area = document.getElementById('dashTableCard'); if (!area) return;
+            var h = '<div class="card"><div class="card-header"><h2><i class="fas fa-stream" style="margin-right:8px;color:var(--primary);"></i>Submissions</h2>';
+            if (filtered.length) h += '<button class="btn btn-success btn-sm" onclick="exportToExcel(getDashFilteredData(),\'dashboard\')"><i class="fas fa-file-excel"></i> Export</button>';
+            h += '</div><div class="dash-result-count">Showing <strong>' + filtered.length + '</strong> of <strong>' + allSubmissions.length + '</strong></div>';
+            h += '<div class="table-responsive"><table class="table"><thead><tr>' + sortTh('Title','title') + sortTh('Category','category') + sortTh('Status','status') + sortTh('Date','date') + '<th>Action</th></tr></thead><tbody>';
+            if (filtered.length === 0) h += '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--text-muted);">No matching records</td></tr>';
+            else filtered.forEach(function(s) { h += '<tr><td><strong>'+(s.title||'N/A')+'</strong><br><small style="color:var(--text-muted);">'+s.submittedBy+'</small></td><td>'+getReadableCategoryName(s.category)+'</td><td><span class="badge badge-'+s.status+'">'+s.status+'</span></td><td>'+(s.date||'N/A')+'</td><td><button class="btn btn-sm btn-primary" onclick="viewSubmissionDetails(\''+s.id+'\')"><i class="fas fa-eye"></i></button></td></tr>'; });
+            h += '</tbody></table></div></div>'; area.innerHTML = h; window._dashFiltered = filtered;
+        }
+
+        function getDashFilteredData() { return window._dashFiltered || []; }
+        var dashSearchTimer = null;
+        function dashSearchHandler(val) { dashSearchQuery = val; var cb = document.getElementById('dashSearchClear'); if (cb) cb.classList.toggle('visible', !!val); clearTimeout(dashSearchTimer); dashSearchTimer = setTimeout(function() { renderDashTable(getScopedSubmissions()); }, 200); }
+        function dashClearSearch() { dashSearchQuery = ''; var inp = document.getElementById('dashSearchInput'); if (inp) inp.value = ''; var cb = document.getElementById('dashSearchClear'); if (cb) cb.classList.remove('visible'); renderDashTable(getScopedSubmissions()); }
+        function dashFilterByStatus(status) { dashStatusFilter = status; document.querySelectorAll('.dash-pill').forEach(function(p) { p.classList.remove('active'); }); var sel = status === 'pending' ? '.pill-pending' : status === 'approved' ? '.pill-approved' : status === 'rejected' ? '.pill-rejected' : '.dash-pill:not(.pill-pending):not(.pill-approved):not(.pill-rejected)'; document.querySelectorAll(sel).forEach(function(p) { p.classList.add('active'); }); var cards = document.querySelectorAll('.stat-card'); var statuses = ['all','approved','pending','rejected']; cards.forEach(function(card, i) { card.classList.toggle('active-filter', statuses[i] === status); }); renderDashTable(getScopedSubmissions()); }
+        function dashFilterByDept(deptId) { dashDeptFilter = deptId; showSection('dashboard'); }
+
+        /* ==========================================================
+           FILTER BAR — Always shows departments for admin
+           ========================================================== */
+        function getFilterHTML(baseData) {
+            var scopedFaculty = getScopedFaculty(); var facsToShow = scopedFaculty;
+            if (currentUser.role === 'admin' && activeFilters.dept) facsToShow = scopedFaculty.filter(function(u) { return sid(u.departmentId) === sid(activeFilters.dept); });
+            var h = '<div class="filter-bar"><div class="wa-search-box"><i class="fas fa-search" style="color:var(--text-muted)"></i><input type="text" class="wa-search-input" id="filterSearch" placeholder="Search title or name..." value="' + activeFilters.search.replace(/"/g, '&quot;') + '" onkeyup="handleFilterChange()"></div>';
+            if (currentUser.role === 'admin') { h += '<select class="form-control" id="filterDept" style="max-width:180px;" onchange="handleDeptFilterChange()"><option value="">All Departments</option>'; systemData.departments.forEach(function(d) { h += '<option value="' + d.id + '"' + (sid(activeFilters.dept) === sid(d.id) ? ' selected' : '') + '>' + d.name + '</option>'; }); h += '</select>'; }
+            h += '<select class="form-control" id="filterFaculty" style="max-width:200px;" onchange="handleFilterChange()"><option value="">All Faculty</option>';
+            facsToShow.forEach(function(f) { var dept = systemData.departments.find(function(d) { return sid(d.id) === sid(f.departmentId); }); h += '<option value="' + f.id + '"' + (sid(activeFilters.faculty) === sid(f.id) ? ' selected' : '') + '>' + f.name + (currentUser.role === 'admin' && dept ? ' (' + dept.name + ')' : '') + '</option>'; });
+            h += '</select><select class="form-control" id="filterYear" style="max-width:140px;" onchange="handleFilterChange()"><option value="">All Years</option>';
+            for (var y = 2029; y >= 1965; y--) { h += '<option value="' + y + '"' + (activeFilters.year == y ? ' selected' : '') + '>' + y + '</option>'; }
+            h += '</select></div>'; return h;
+        }
+        function getFilteredData(baseData) {
+            var f = baseData;
+            if (activeFilters.dept) f = f.filter(function(s) { return sid(s.departmentId) === sid(activeFilters.dept); });
+            if (activeFilters.year) f = f.filter(function(s) { return s.date && new Date(s.date).getFullYear().toString() === activeFilters.year; });
+            if (activeFilters.faculty) f = f.filter(function(s) { return sid(s.userId) === sid(activeFilters.faculty); });
+            if (activeFilters.search) { var t = activeFilters.search.toLowerCase(); f = f.filter(function(s) { return (s.title && s.title.toLowerCase().indexOf(t) !== -1) || (s.submittedBy && s.submittedBy.toLowerCase().indexOf(t) !== -1); }); }
+            f = applySorting(f); window.exportData = f; return f;
+        }
+        function handleFilterChange() { var yel = document.getElementById('filterYear'); var fel = document.getElementById('filterFaculty'); var sel = document.getElementById('filterSearch'); activeFilters.year = yel ? yel.value : ''; activeFilters.faculty = fel ? fel.value : ''; activeFilters.search = sel ? sel.value : ''; refreshCurrentView(); }
+        function handleDeptFilterChange() { var del = document.getElementById('filterDept'); activeFilters.dept = del ? del.value : ''; activeFilters.faculty = ''; refreshCurrentView(); }
+
+        /* ==========================================================
+           DEPARTMENTS
+           ========================================================== */
+        function renderDepartments(c) {
+            var sorted = applySorting(systemData.departments.slice());
+            var h = '<div class="card"><div class="card-header"><h2>Departments</h2><button class="btn btn-primary" onclick="openModal(\'addDepartmentModal\')"><i class="fas fa-plus"></i> Add</button></div><div class="table-responsive"><table class="table"><thead><tr>' + sortTh('Name','name') + sortTh('Code','code') + '<th>Actions</th></tr></thead><tbody>';
+            sorted.forEach(function(d) { h += '<tr><td><strong>' + d.name + '</strong></td><td>' + d.code + '</td><td><button class="btn btn-sm btn-primary" onclick="openModal(\'addDepartmentModal\',\'' + d.id + '\')"><i class="fas fa-edit"></i></button> <button class="btn btn-sm btn-danger" onclick="deleteDepartment(\'' + d.id + '\')"><i class="fas fa-trash"></i></button></td></tr>'; });
+            h += '</tbody></table></div></div>'; c.innerHTML = h;
+        }
+        async function submitDepartment(e) { e.preventDefault(); var id = document.getElementById('deptId').value; var p = { name: document.getElementById('deptName').value, code: document.getElementById('deptCode').value }; try { if (id) await db.from('departments').update(p).eq('id', id); else await db.from('departments').insert([p]); await fetchSystemData(); closeModal('addDepartmentModal'); showSection('departments'); showToast('Saved!', 'success'); } catch (err) { showToast('Error', 'error'); } }
+        async function deleteDepartment(id) { if (confirm('Delete?')) { await db.from('departments').delete().eq('id', id); await fetchSystemData(); showSection('departments'); } }
+
+        /* ==========================================================
+           USERS
+           ========================================================== */
+        function renderUsers(c) {
+            var users = applySorting(getScopedFaculty());
+            var h = '<div class="card"><div class="card-header"><h2>' + (currentUser.role === 'hod' ? 'My Department Faculty' : 'Users') + '</h2>';
+            if (currentUser.role === 'admin') h += '<button class="btn btn-primary" onclick="openModal(\'addUserModal\')"><i class="fas fa-plus"></i> Add</button>';
+            h += '</div>';
+            if (currentUser.role === 'admin') { h += '<div class="filter-bar"><select class="form-control" id="userDeptFilter" style="max-width:220px;" onchange="filterUsersByDept()"><option value="">All Departments</option>'; systemData.departments.forEach(function(d) { h += '<option value="' + d.id + '">' + d.name + '</option>'; }); h += '</select></div>'; }
+            h += '<div class="table-responsive"><table class="table"><thead><tr>' + sortTh('Name','name') + sortTh('Username','username') + sortTh('Role','role') + sortTh('Department','departmentId') + (currentUser.role === 'admin' ? '<th>Actions</th>' : '') + '</tr></thead><tbody id="usersTableBody">';
+            users.forEach(function(x) { var dept = systemData.departments.find(function(d) { return sid(d.id) === sid(x.departmentId); }); h += '<tr data-dept="' + sid(x.departmentId) + '"><td>' + x.name + '</td><td>' + x.username + '</td><td>' + x.role.toUpperCase() + '</td><td>' + (dept ? dept.name : 'N/A') + '</td>'; if (currentUser.role === 'admin') h += '<td><button class="btn btn-sm btn-primary" onclick="openModal(\'addUserModal\',\'' + x.id + '\')"><i class="fas fa-edit"></i></button> <button class="btn btn-sm btn-danger" onclick="deleteUser(\'' + x.id + '\')"><i class="fas fa-trash"></i></button></td>'; h += '</tr>'; });
+            h += '</tbody></table></div></div>'; c.innerHTML = h;
+        }
+        function filterUsersByDept() { var val = document.getElementById('userDeptFilter').value; document.querySelectorAll('#usersTableBody tr').forEach(function(row) { if (!val || sid(row.dataset.dept) === sid(val)) row.style.display = ''; else row.style.display = 'none'; }); }
+        async function submitUser(e) { e.preventDefault(); var id = document.getElementById('userId').value; var dv = document.getElementById('userDepartment').value; if (!dv) dv = null; var p = { name: document.getElementById('fullName').value, username: document.getElementById('newUsername').value, password: document.getElementById('newPassword').value, role: document.getElementById('newRole').value, departmentId: dv }; try { if (id) await db.from('users').update(p).eq('id', id); else await db.from('users').insert([p]); await fetchSystemData(); closeModal('addUserModal'); showSection('users'); showToast('Saved!', 'success'); } catch (err) { showToast('Error', 'error'); } }
+        async function deleteUser(id) { if (confirm('Delete?')) { await db.from('users').delete().eq('id', id); await fetchSystemData(); showSection('users'); } }
+
+        /* ==========================================================
+           MY SUBMISSIONS
+           ========================================================== */
+        function renderMySubmissions(c) {
+            var b = systemData.submissions.filter(function(s) { return sid(s.userId) === sid(currentUser.id); }); var f = getFilteredData(b);
+            var h = '<div class="card"><div class="card-header"><h2>My Submissions</h2>'; if (b.length) h += '<button class="btn btn-success" onclick="exportToExcel(window.exportData,\'my_subs\')"><i class="fas fa-file-excel"></i> Export</button>'; h += '</div>' + getFilterHTML(b) + '<div class="table-responsive"><table class="table"><thead><tr>' + sortTh('Title','title') + sortTh('Category','category') + sortTh('Date','date') + sortTh('Status','status') + '<th>Action</th></tr></thead><tbody>';
+            if (f.length === 0) h += '<tr><td colspan="5" style="text-align:center;padding:30px;">No records</td></tr>';
+            else f.forEach(function(s) { h += '<tr><td>'+(s.title||'N/A')+'</td><td>'+getReadableCategoryName(s.category)+'</td><td>'+s.date+'</td><td><span class="badge badge-'+s.status+'">'+s.status+'</span></td><td><button class="btn btn-sm btn-primary" onclick="viewSubmissionDetails(\''+s.id+'\')"><i class="fas fa-eye"></i></button></td></tr>'; });
+            h += '</tbody></table></div></div>'; c.innerHTML = h;
+        }
+
+        /* ==========================================================
+           PENDING APPROVALS
+           ========================================================== */
+        function renderPendingApprovals(c) {
+            var b = getScopedSubmissions(); var f = getFilteredData(b);
+            var h = '<div class="card"><div class="card-header"><h2>Approval Records'; if (currentUser.role === 'hod') { var myDept = systemData.departments.find(function(d) { return sid(d.id) === sid(currentUser.departmentId); }); h += ' \u2014 ' + (myDept ? myDept.name : ''); } h += '</h2>'; if (b.length) h += '<button class="btn btn-success" onclick="exportToExcel(window.exportData,\'records\')"><i class="fas fa-file-excel"></i> Export</button>';
+            h += '</div>' + getFilterHTML(b) + '<div class="table-responsive"><table class="table"><thead><tr>' + sortTh('By','submittedBy') + sortTh('Title','title') + sortTh('Category','category') + sortTh('Status','status') + '<th>Actions</th></tr></thead><tbody>';
+            if (f.length === 0) h += '<tr><td colspan="5" style="text-align:center;padding:30px;">No records</td></tr>';
+            else f.forEach(function(s) { var act = '-'; if (s.status === 'pending' && currentUser.role !== 'faculty') act = '<button class="btn btn-sm btn-success" onclick="updateStatus(\''+s.id+'\',\'approved\')"><i class="fas fa-check"></i></button> <button class="btn btn-sm btn-danger" onclick="updateStatus(\''+s.id+'\',\'rejected\')"><i class="fas fa-times"></i></button>'; h += '<tr><td>'+s.submittedBy+'</td><td>'+s.title+'</td><td>'+getReadableCategoryName(s.category)+'</td><td><span class="badge badge-'+s.status+'">'+s.status+'</span></td><td>'+act+'</td></tr>'; });
+            h += '</tbody></table></div></div>'; c.innerHTML = h;
+        }
+        async function updateStatus(id, status) { await db.from('submissions').update({ status: status }).eq('id', id); await fetchSystemData(); showSection('pendingApprovals'); showToast('Submission ' + status, 'success'); }
+
+        /* ==========================================================
+           CATEGORY DATA
+           ========================================================== */
+        function renderCategoryData(c, cat) {
+            var b = getScopedSubmissions().filter(function(s) { return s.category === cat; }); var f = getFilteredData(b);
+            var h = '<div class="card"><div class="card-header"><h2>' + getReadableCategoryName(cat); if (currentUser.role === 'hod') { var myDept = systemData.departments.find(function(d) { return sid(d.id) === sid(currentUser.departmentId); }); h += ' \u2014 ' + (myDept ? myDept.name : ''); } h += '</h2>'; if (b.length) h += '<button class="btn btn-success" onclick="exportToExcel(window.exportData,\''+cat+'\')"><i class="fas fa-file-excel"></i> Export</button>';
+            h += '</div>' + getFilterHTML(b) + '<div class="table-responsive"><table class="table"><thead><tr>' + sortTh('Title','title') + sortTh('Date','date') + sortTh('By','submittedBy') + '<th>Action</th></tr></thead><tbody>';
+            if (f.length === 0) h += '<tr><td colspan="4" style="text-align:center;padding:30px;">No data</td></tr>';
+            else f.forEach(function(s) { h += '<tr><td>'+(s.title||'N/A')+'</td><td>'+s.date+'</td><td>'+s.submittedBy+'</td><td><button class="btn btn-sm btn-primary" onclick="viewSubmissionDetails(\''+s.id+'\')"><i class="fas fa-eye"></i></button></td></tr>'; });
+            h += '</tbody></table></div></div>'; c.innerHTML = h;
+        }
+
+        /* ==========================================================
+           DATA ANALYSIS
+           ========================================================== */
+        function renderDataAnalysis(c) {
+            var td = getScopedDepartments(); if (currentUser.role === 'faculty') td = [{ id: currentUser.id, name: 'My Performance' }];
+            var th = '<div class="tabs-container">'; td.forEach(function(d, i) { th += '<button class="tab-btn '+(i===0?'active':'')+'" onclick="switchAnalyticsTab(\''+d.id+'\',this)">'+d.name+'</button>'; }); th += '</div>';
+            c.innerHTML = '<h2 style="margin-bottom:20px;">Data Analytics</h2>'+th+'<div class="stats-grid"><div class="card" style="grid-column:span 2;position:relative;height:350px;"><canvas id="categoryChart"></canvas></div><div class="card"><h3>Total Records</h3><div id="analyticsTotal" style="font-size:48px;font-weight:bold;color:var(--primary);text-align:center;margin:20px 0;">0</div></div></div><div class="card"><div class="card-header"><h3>Approved Records</h3><button class="btn btn-success" onclick="exportToExcel(window.exportData,\'analysis\')"><i class="fas fa-file-excel"></i> Download Excel</button></div><div class="table-responsive" style="max-height:400px;overflow-y:auto;"><table class="table"><thead><tr><th>Title</th><th>Category</th><th>Date</th><th>By</th></tr></thead><tbody id="analyticsDetailedTableBody"></tbody></table></div></div>';
+            if (td.length > 0) switchAnalyticsTab(td[0].id, document.querySelector('.tab-btn'));
+        }
+        function switchAnalyticsTab(id, btn) {
+            document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); }); if (btn) btn.classList.add('active');
+            var r = systemData.submissions.filter(function(s) { return s.status === 'approved'; });
+            if (currentUser.role === 'admin') r = r.filter(function(s) { return sid(s.departmentId) === sid(id); });
+            else if (currentUser.role === 'hod') r = r.filter(function(s) { return sid(s.departmentId) === sid(currentUser.departmentId); });
+            else r = r.filter(function(s) { return sid(s.userId) === sid(id); });
+            window.exportData = r; document.getElementById('analyticsTotal').innerText = r.length;
+            var cats = ['programAttended','programOrganized','nptelCourse','achievement','outreach','patent','publication','fundedProject'];
+            var counts = cats.map(function(cat) { return r.filter(function(x) { return x.category === cat; }).length; });
+            var tb = document.getElementById('analyticsDetailedTableBody');
+            if (r.length === 0) tb.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;color:#94a3b8;">No data</td></tr>';
+            else tb.innerHTML = r.map(function(s) { return '<tr><td>'+(s.title||'N/A')+'</td><td>'+getReadableCategoryName(s.category)+'</td><td>'+(s.date||'N/A')+'</td><td>'+(s.submittedBy||'N/A')+'</td></tr>'; }).join('');
+            var ctx = document.getElementById('categoryChart'); if (chartInstance) chartInstance.destroy();
+            if (r.length > 0) { chartInstance = new Chart(ctx, { type: 'doughnut', data: { labels: cats.map(getReadableCategoryName), datasets: [{ data: counts, backgroundColor: ['#4f46e5','#10b981','#f59e0b','#ef4444','#0ea5e9','#8b5cf6','#ec4899','#6366f1'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' }, title: { display: true, text: 'Submissions by Category' } } } }); }
+        }
+
+        /* ==========================================================
+           ADD DATA PAGE
+           ========================================================== */
+        var categoryMeta = { programAttended: { icon: 'fa-chalkboard-teacher', color: '#4f46e5', label: 'Program Attended' }, programOrganized: { icon: 'fa-calendar-alt', color: '#10b981', label: 'Program Organized' }, nptelCourse: { icon: 'fa-laptop-code', color: '#0ea5e9', label: 'NPTEL Course' }, achievement: { icon: 'fa-trophy', color: '#f59e0b', label: 'Achievement' }, outreach: { icon: 'fa-hands-helping', color: '#8b5cf6', label: 'Outreach' }, patent: { icon: 'fa-certificate', color: '#ec4899', label: 'Patent' }, publication: { icon: 'fa-book-open', color: '#6366f1', label: 'Publication' }, fundedProject: { icon: 'fa-money-bill-wave', color: '#14b8a6', label: 'Funded Project' } };
+
+        function renderAddDataPage(c) {
+            var catKeys = Object.keys(categoryMeta);
+            var h = '<div style="margin-bottom:24px;"><h2 style="font-size:26px;margin-bottom:4px;">Add New Data Entry</h2><p style="color:var(--text-muted);">Select a category, then fill in the details.</p></div>';
+            h += '<div class="step-bar"><span class="step-badge active" id="step1Badge">1</span><span class="step-label active" id="step1Label">Choose Category</span><span class="step-arrow"><i class="fas fa-chevron-right"></i></span><span class="step-badge pending" id="step2Badge">2</span><span class="step-label" id="step2Label" style="color:var(--text-muted);">Fill Details</span></div>';
+            h += '<div class="card" id="addDataCategoryCard"><div class="card-header"><h2>Select Category</h2></div><div class="category-grid">';
+            catKeys.forEach(function(key) { var m = categoryMeta[key]; h += '<div class="category-card" data-cat="'+key+'" onclick="pickCategory(\''+key+'\')"><i class="fas '+m.icon+'"></i><span>'+m.label+'</span></div>'; });
+            h += '</div></div><div class="card hidden" id="addDataFieldsCard"><div class="card-header"><h2 id="addDataFieldsTitle">Fill Details</h2><button class="btn btn-sm btn-secondary" onclick="resetAddDataCategory()"><i class="fas fa-arrow-left"></i> Change</button></div>';
+            h += '<form id="inlineDataForm"><input type="hidden" id="inlineCategory" name="category" value=""><div id="inlineDynamicFields"></div>';
+            h += '<div style="display:flex;gap:12px;justify-content:flex-end;margin-top:24px;padding-top:20px;border-top:1px solid #f1f5f9;"><button type="button" class="btn btn-secondary" onclick="resetAddDataCategory()"><i class="fas fa-undo"></i> Reset</button><button type="submit" class="btn btn-primary" style="padding:12px 32px;font-size:15px;"><i class="fas fa-paper-plane"></i> Submit Entry</button></div></form></div>';
+            c.innerHTML = h; document.getElementById('inlineDataForm').addEventListener('submit', submitInlineData);
+        }
+        function pickCategory(cat) { var m = categoryMeta[cat]; document.querySelectorAll('.category-card').forEach(function(card) { card.classList.toggle('selected', card.dataset.cat === cat); }); document.getElementById('inlineCategory').value = cat; var s1b = document.getElementById('step1Badge'); var s1l = document.getElementById('step1Label'); var s2b = document.getElementById('step2Badge'); var s2l = document.getElementById('step2Label'); if (s1b) { s1b.className = 'step-badge done'; s1l.className = 'step-label done'; } if (s2b) { s2b.className = 'step-badge active'; s2l.className = 'step-label active'; s2l.style.color = ''; } var fc = document.getElementById('addDataFieldsCard'); document.getElementById('addDataFieldsTitle').innerHTML = '<i class="fas '+m.icon+'" style="color:'+m.color+';margin-right:8px;"></i>'+m.label+' Details'; document.getElementById('inlineDynamicFields').innerHTML = buildCategoryFields(cat); fc.classList.remove('hidden'); setTimeout(function() { fc.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150); }
+        function resetAddDataCategory() { document.getElementById('inlineCategory').value = ''; document.querySelectorAll('.category-card').forEach(function(card) { card.classList.remove('selected'); }); document.getElementById('addDataFieldsCard').classList.add('hidden'); document.getElementById('inlineDynamicFields').innerHTML = ''; var s1b = document.getElementById('step1Badge'); var s1l = document.getElementById('step1Label'); var s2b = document.getElementById('step2Badge'); var s2l = document.getElementById('step2Label'); if (s1b) { s1b.className = 'step-badge active'; s1l.className = 'step-label active'; } if (s2b) { s2b.className = 'step-badge pending'; s2l.className = 'step-label'; s2l.style.color = 'var(--text-muted)'; } document.getElementById('addDataCategoryCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        function buildCategoryFields(cat) { var f = '<div class="dynamic-fields-wrapper"><div class="form-group"><label class="form-label">Date</label><input type="date" class="form-control" name="date" required></div>'; var ai = function(l,n,t,r) { if(t===undefined)t='text'; if(r===undefined)r=true; return '<div class="form-group"><label class="form-label">'+l+'</label><input type="'+t+'" class="form-control" name="'+n+'"'+(r?' required':'')+'></div>'; }; var at = function(l,n,rows) { if(rows===undefined)rows=3; return '<div class="form-group"><label class="form-label">'+l+'</label><textarea class="form-control" name="'+n+'" rows="'+rows+'" required></textarea></div>'; }; switch(cat) { case 'programAttended': f+=ai('Program Title','title'); f+=ai('Organized By','organizedBy'); f+=ai('Venue','venue'); f+=at('Description','description',2); break; case 'programOrganized': f+=ai('Program Title','title'); f+=ai('Organized By','organizedBy'); f+=ai('Venue','venue'); f+=ai('Participants','participants','number',false); break; case 'nptelCourse': f+=ai('Course Name','title'); f+=ai('Score','score','number'); f+=ai('Duration (weeks)','duration','number',false); break; case 'achievement': f+=ai('Achievement Title','title'); f+=at('Description','description',3); f+=ai('Awarding Body','awardingBody','text',false); break; case 'outreach': f+=ai('Activity Title','title'); f+=at('Description','description',2); f+=ai('Location','venue','text',false); break; case 'patent': f+=ai('Patent Title','title'); f+=ai('Application Number','applicationNo'); f+=ai('Patent Status','patentStatus','text',false); break; case 'publication': f+=ai('Paper Title','title'); f+=ai('Journal / Conference','journalName'); f+=ai('DOI','doi','text',false); f+=ai('Indexing','indexing','text',false); break; case 'fundedProject': f+=ai('Project Title','title'); f+=ai('Funding Agency','fundingAgency','text',false); f+=ai('Total Amount','totalAmount','number'); f+=ai('Duration','duration','text',false); break; default: f+=ai('Title','title'); } f += '</div>'; return f; }
+        async function submitInlineData(e) { e.preventDefault(); var fd = new FormData(document.getElementById('inlineDataForm')); var cat = fd.get('category'); if (!cat) { showToast('Select a category first', 'error'); return; } var dv = currentUser.departmentId; if (!dv) dv = null; var entry = { userId: currentUser.id, departmentId: dv, category: cat, title: fd.get('title'), date: fd.get('date'), submittedBy: currentUser.name, status: currentUser.role === 'hod' ? 'approved' : 'pending', details: {} }; fd.forEach(function(v, k) { if (['category','title','date'].indexOf(k) === -1) { entry.details[k] = v; } }); try { await db.from('submissions').insert([entry]); await fetchSystemData(); activeFilters = { year: '', faculty: '', search: '', dept: '' }; showToast('Submitted successfully!', 'success'); if (currentUser.role === 'admin') showSection('pendingApprovals'); else showSection('mySubmissions'); } catch (err) { showToast('Error: ' + err.message, 'error'); } }
+
+        /* ==========================================================
+           MODALS
+           ========================================================== */
+        function openModal(id, itemId) { var m = document.getElementById(id); if (!m) return; var f = m.querySelector('form'); if (f) f.reset(); if (id === 'addDepartmentModal') { document.getElementById('deptId').value = ''; if (itemId) { var d = systemData.departments.find(function(x) { return sid(x.id) === sid(itemId); }); if (d) { document.getElementById('deptName').value = d.name; document.getElementById('deptCode').value = d.code; document.getElementById('deptId').value = d.id; } } } else if (id === 'addUserModal') { document.getElementById('userId').value = ''; var deptSelect = document.getElementById('userDepartment'); if (currentUser.role === 'hod') { var myDept = systemData.departments.find(function(d) { return sid(d.id) === sid(currentUser.departmentId); }); deptSelect.innerHTML = '<option value="'+currentUser.departmentId+'" selected>'+(myDept?myDept.name:'')+'</option>'; deptSelect.disabled = true; } else { deptSelect.innerHTML = '<option value="" disabled selected>Select Dept</option>' + systemData.departments.map(function(d) { return '<option value="'+d.id+'">'+d.name+'</option>'; }).join(''); deptSelect.disabled = false; } if (itemId) { var u = systemData.users.find(function(x) { return sid(x.id) === sid(itemId); }); if (u) { document.getElementById('fullName').value = u.name; document.getElementById('newUsername').value = u.username; document.getElementById('newPassword').value = u.password; document.getElementById('newRole').value = u.role; if (currentUser.role === 'admin') deptSelect.value = u.departmentId; document.getElementById('userId').value = u.id; } } } m.classList.add('active'); }
+        function closeModal(id) { var m = document.getElementById(id); if (m) m.classList.remove('active'); }
+
+        function viewSubmissionDetails(id) {
+            var s = systemData.submissions.find(function(x) { return sid(x.id) === sid(id); }); if (!s) return;
+            var h = '<div class="modal-header"><h3>Details</h3><button class="close-btn" onclick="closeModal(\'viewDetailsModal\')"><i class="fas fa-times"></i></button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:15px;">';
+            var dept = systemData.departments.find(function(d) { return sid(d.id) === sid(s.departmentId); });
+            var flds = [{ k: 'Category', v: getReadableCategoryName(s.category) }, { k: 'Title', v: s.title }, { k: 'Date', v: s.date }, { k: 'Status', v: '<span class="badge badge-'+s.status+'">'+s.status+'</span>' }, { k: 'By', v: s.submittedBy }, { k: 'Department', v: dept ? dept.name : 'N/A' }];
+            Object.keys(s).forEach(function(key) { if (['id','created_at','userId','departmentId','category','title','date','status','submittedBy','details'].indexOf(key) === -1) { flds.push({ k: key, v: s[key] }); } });
+            flds.forEach(function(f) { h += '<div><small style="color:#667781">'+f.k+'</small><div><strong>'+(f.v||'N/A')+'</strong></div></div>'; });
+            h += '</div><div style="margin-top:20px;text-align:right;"><button class="btn btn-secondary" onclick="closeModal(\'viewDetailsModal\')">Close</button></div>';
+            document.getElementById('viewDetailsContent').innerHTML = h; document.getElementById('viewDetailsModal').classList.add('active');
+        }
+
+        function getReadableCategoryName(cat) { var m = { programAttended:'Program Attended', programOrganized:'Program Organized', nptelCourse:'NPTEL', achievement:'Achievement', outreach:'Outreach', patent:'Patent', publication:'Publication', fundedProject:'Funded Project' }; return m[cat] || cat; }
+        function exportToExcel(data, filename) { var ws_data = data.map(function(item, i) { var n = {}; n['S.No'] = i+1; for (var k in item) { if (item.hasOwnProperty(k) && ['id','created_at','details'].indexOf(k)===-1) { n[k] = item[k]; } } return n; }); var ws = XLSX.utils.json_to_sheet(ws_data); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Sheet1"); XLSX.writeFile(wb, filename + '.xlsx'); showToast('Excel download started', 'success'); }
+        function refreshCurrentView() { var active = document.querySelector('.sub-nav-link.active, .nav-link.active'); if (active) showSection(active.dataset.section); else showSection('dashboard'); }
+    </script>
+</body>
+</html>
